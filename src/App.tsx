@@ -2,13 +2,24 @@ import { useState, useEffect } from 'react';
 import './App.css';
 import TodoForm from './TodoForm';
 import TodoList from './TodoList';
-import type { Todo, FilterType } from './types';
+import type { Todo, FilterType, PeriodType } from './types';
+
+function migrateTodos(raw: unknown): Todo[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((todo) => ({
+    id: todo.id,
+    text: todo.text,
+    completed: todo.completed,
+    period: todo.period ?? 'week',
+  }));
+}
 
 function App() {
   const [todos, setTodos] = useState<Todo[]>(() => {
     const saved = localStorage.getItem('todos');
-    return saved ? JSON.parse(saved) : [];
+    return saved ? migrateTodos(JSON.parse(saved)) : [];
   });
+  const [period, setPeriod] = useState<PeriodType>('week');
   const [filter, setFilter] = useState<FilterType>('all');
 
   useEffect(() => {
@@ -20,6 +31,7 @@ function App() {
       id: Date.now(),
       text,
       completed: false,
+      period,
     };
     setTodos([...todos, newTodo]);
   };
@@ -43,22 +55,47 @@ function App() {
   };
 
   const getFilteredTodos = () => {
+    const periodTodos = todos.filter((todo) => todo.period === period);
+
     if (filter === 'active') {
-      return todos.filter((todo) => !todo.completed);
+      return periodTodos.filter((todo) => !todo.completed);
     }
     if (filter === 'completed') {
-      return todos.filter((todo) => todo.completed);
+      return periodTodos.filter((todo) => todo.completed);
     }
-    return todos;
+    return periodTodos;
   };
 
-  const activeTodosCount = todos.filter((todo) => !todo.completed).length;
+  const activeTodosCount = todos.filter(
+    (todo) => todo.period === period && !todo.completed
+  ).length;
 
   return (
     <div className="app">
       <h1>Список задач</h1>
       <TodoForm onAdd={addTodo} />
-      
+
+      <div className="period-filters">
+        <button
+          onClick={() => setPeriod('year')}
+          className={period === 'year' ? 'active' : ''}
+        >
+          На год
+        </button>
+        <button
+          onClick={() => setPeriod('month')}
+          className={period === 'month' ? 'active' : ''}
+        >
+          На месяц
+        </button>
+        <button
+          onClick={() => setPeriod('week')}
+          className={period === 'week' ? 'active' : ''}
+        >
+          На неделю
+        </button>
+      </div>
+
       <div className="filters">
         <button
           onClick={() => setFilter('all')}
@@ -87,7 +124,7 @@ function App() {
         onEdit={editTodo}
       />
 
-      {todos.length > 0 && (
+      {todos.some((todo) => todo.period === period) && (
         <p className="counter">Осталось задач: {activeTodosCount}</p>
       )}
     </div>
